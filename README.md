@@ -1,61 +1,102 @@
 # ESH Player
 
-Локальный видеоплеер для CachyOS и Niri. Понадобится mpv 0.40 или новее со встроенным Lua. Отдельный интерпретатор, Qt, GTK и сборка из исходников не нужны.
+A lightweight [mpv](https://mpv.io/) front end for Linux with Vim-style controls, automatic playlists, and local playback history.
 
-## Установка
+Open an episode and ESH Player queues the other videos in the folder. Launch it again to pick up where you left off. The interface runs inside mpv using its built-in Lua support and uses a separate configuration, so your usual mpv setup stays intact.
 
-Из распакованной папки выполни в Fish или Bash
+![Playback controls over a blue Mandelbrot fractal, with a seek bar, track selectors, and volume slider](docs/screenshots/playback.webp)
+
+| Home and recent files | Playback queue |
+| :---: | :---: |
+| [![Home screen showing three recent videos and their saved positions](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Queue with the third of five videos selected](docs/screenshots/queue.webp)](docs/screenshots/queue.webp) |
+
+The interface is in Russian. Keyboard shortcuts work in both English and Russian layouts.
+
+## Installation
+
+ESH Player requires **mpv 0.40 or later** with Lua support. No build step, separate Lua interpreter, Qt, or GTK is required.
+
+On CachyOS or Arch Linux, run the following commands as your regular user.
 
 ```sh
-sudo pacman -S --needed mpv
+sudo pacman -S --needed mpv git
+git clone https://github.com/esht4r/esh-player.git
+cd esh-player
 sh install.sh
-~/.local/bin/esh-player --home
 ```
 
-В Fuzzel ищи **ESH Player**. Для запуска без установки выполни `sh ./esh-player --home` из этой папки. Для обновления повторно запусти установщик из новой распакованной копии. Установщик заменит файлы приложения, включая свой mpv.conf. Если ты правил их вручную, сохрани правки до обновления.
+Open **ESH Player** from your application launcher or run `~/.local/bin/esh-player --home`. The installer leaves your default media player unchanged.
 
-Дополнительно можно установить шрифт и модуль для управления из Waybar.
+To try it before installing, run `sh ./esh-player --home` from the repository root.
+
+### Optional desktop integration
 
 ```sh
 sudo pacman -S --needed ttf-jetbrains-mono mpv-mpris
 ```
 
-При наличии `/usr/lib/mpv-mpris/mpris.so` плеер загружает его при старте. Используй модуль `mpris` в Waybar. Для правил Niri идентификатор окна — `esh-player`.
+- **JetBrains Mono** matches the font in the screenshots.
+- **Waybar** can control playback through its `mpris` module. ESH Player loads `/usr/lib/mpv-mpris/mpris.so` automatically when present.
+- **Niri** window rules can match the Wayland app ID `esh-player`.
 
-## Запуск
+## Usage
 
-- `esh-player` открывает последний незаконченный локальный файл, если он ещё доступен и стоит первым в истории. После завершения последнего файла появляется главная.
-- `esh-player --home` всегда показывает главную. В меню приложения также есть действие «Главная».
-- `esh-player "Серия 3.mkv"` создаёт очередь из видео в том же каталоге и начинает с указанного файла. Для музыки mpv подбирает соседние аудиофайлы. В смешанной папке в очередь могут попасть и другие сериалы.
-- `esh-player "Серия 3.mkv" "Серия 5.mkv"` воспроизводит только указанные файлы в переданном порядке.
-- Если Fish не находит команду, используй `~/.local/bin/esh-player` или один раз выполни `fish_add_path ~/.local/bin`.
+```sh
+esh-player                              # Resume the most recent file
+esh-player --home                       # Show recent files without resuming
+esh-player "Episode 03.mkv"              # Queue videos from the same folder
+esh-player "Episode 03.mkv" "Finale.mkv" # Play only these files, in order
+```
 
-## Управление
+With no arguments, ESH Player resumes the most recent file if it is unfinished and still available. Otherwise, it opens the home screen.
 
-Буквенные клавиши работают в английской и русской раскладках на тех же физических местах. Нажимай их без Shift.
+Opening one file queues others of the same media type in that folder. This works for audio too. The queue includes every matching file, even if the folder contains several shows.
 
-| Клавиши | Действие |
+If your shell cannot find `esh-player`, add `~/.local/bin` to your `PATH`. In Fish, run `fish_add_path ~/.local/bin` once.
+
+## Controls
+
+Use lowercase letters without Shift. The same physical keys work with a Russian keyboard layout.
+
+| Key | Action |
 | --- | --- |
-| O / I / P | Файлы / история / очередь |
-| A / S | Звуковая дорожка / субтитры |
-| Space / Enter | Пауза или выбор пункта в меню |
-| H / L / ← / → | Назад или вперёд на 5 секунд. В меню — назад или открыть |
-| J / K / ↓ / ↑ | Тише или громче. В меню — вниз или вверх |
-| B / N | Предыдущий или следующий файл |
-| M / F | Выключить звук / полный экран |
-| Del в истории | Убрать запись и сохранённую позицию. Файл останется на диске |
-| Esc | Закрыть меню, выйти из полного экрана или скрыть панель |
-| X / Q | Остановить и вернуться на главную / выйти |
+| `o` / `i` / `p` | Browse files / view history / open the queue |
+| `a` / `s` | Select an audio track / select or disable subtitles |
+| `Space` or `Enter` | Play or pause, or confirm a menu selection |
+| `h` / `l` or `←` / `→` | Seek backward or forward 5 seconds. In menus, go back or open the selection |
+| `j` / `k` or `↓` / `↑` | Lower or raise the volume. In menus, move down or up |
+| `b` / `n` | Previous / next file |
+| `m` / `f` | Toggle mute / fullscreen |
+| `Delete` | Remove the selected history entry and saved position. The file stays on disk |
+| `Esc` | Close the menu, exit fullscreen, or hide the controls |
+| `x` / `q` | Stop and return home / quit |
 
-При движении мыши панели появляются на две секунды. На паузе их можно скрыть через Esc. Нажми на видео для паузы, правой кнопкой открой меню. Перетаскивай ползунки времени и громкости. Колесо изменяет громкость, в меню перемещает выбор. В узком окне дополнительные команды находятся в кнопке «Меню».
+Click the video to play or pause. Right-click for the menu. Drag the seek bar or volume slider, or scroll to adjust the volume or move through a list. During playback, the controls hide after two seconds of mouse inactivity.
 
-## Файлы и удаление
+## Configuration and history
 
-Установка происходит от текущего пользователя. При стандартных каталогах XDG пути такие.
+The installer uses the following paths with the default XDG settings.
 
-- `~/.local/share/esh-player/` — приложение. В `mpv.conf` находятся настройки воспроизведения, в `esh/draw.lua` — палитра и логотип, в `esh/main.lua` — расположение элементов и клавиши.
-- `~/.local/bin/esh-player` — ссылка на запуск.
-- `~/.local/share/applications/esh-player.desktop` — запись для Fuzzel.
-- `~/.local/state/esh-player/history.json` — до 80 локальных путей, позиции и длительность. Позиция записывается каждые 15 секунд при воспроизведении, при паузе и при закрытии файла. Первые две секунды проигрываются заново. Для очистки всей истории закрой плеер и удали только этот JSON. Если открыто несколько экземпляров, последний записавший историю может затереть изменения другого.
+| Path | Contents |
+| --- | --- |
+| `~/.local/bin/esh-player` | Symlink to the launcher |
+| `~/.local/share/esh-player/` | Application files and playback settings |
+| `~/.local/share/applications/esh-player.desktop` | Desktop entry |
+| `~/.local/state/esh-player/history.json` | Up to 80 local file paths, durations, and playback positions |
 
-Плеер запускается с отдельными настройками. Личные скрипты mpv, uosc и конфиги Haruna не подключаются. Установщик не меняет плеер по умолчанию. Для удаления из распакованной папки выполни `sh install.sh --uninstall`. История сохранится.
+Edit [mpv.conf](mpv.conf) for playback settings, [esh/draw.lua](esh/draw.lua) for colors and the logo, or [esh/main.lua](esh/main.lua) for layout and key bindings. Run `sh install.sh` again to apply changes from your checkout.
+
+Progress is saved every 15 seconds during playback, when you pause, and when a file closes. Positions under two seconds restart from the beginning. Multiple instances share one history file, so the last one to save can overwrite changes from another instance.
+
+To clear history, close all instances and delete only `history.json`.
+
+## Updating and uninstalling
+
+From the repository root, pull the latest changes and rerun the installer. Back up any edits made directly in the installation directory first, as the installer replaces those files.
+
+```sh
+git pull --ff-only
+sh install.sh
+```
+
+To remove the application and keep your playback history, run `sh install.sh --uninstall`.
