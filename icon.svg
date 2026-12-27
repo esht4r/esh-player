@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path fill="white" d="M0 0h3v2H0z"/>
+    </pattern>
+    <mask id="grid"><rect width="128" height="128" fill="url(#dots)"/></mask>
+  </defs>
+  <rect width="128" height="128" fill="#141414"/>
+  <g mask="url(#grid)">
+    <path fill="#cbd5dc" d="M40 16h48L64 44H38L26 64l14 20h20l40 28H40L12 64z"/>
+    <path fill="#a4c6df" d="M62 42v44l40-22z"/>
+  </g>
+</svg>

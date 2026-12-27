@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+base=$(dirname "$(readlink -f "$0")")
+umask 077
+export ESH_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/esh-player"
+mkdir -p "$ESH_STATE"
+export ESH_MODE=resume
+case ${1-} in
+  --home) ESH_MODE=home; shift ;;
+  --) shift ;;
+esac
+if [ "$#" -gt 0 ]; then ESH_MODE=files; fi
+# Do not expand an explicit selection of several files into multiple folders.
+if [ "$#" -gt 1 ]; then queue=no; else queue=same; fi
+set -- --autocreate-playlist="$queue" -- "$@"
+mpris=/usr/lib/mpv-mpris/mpris.so
+if [ -f "$mpris" ]; then set -- --script="$mpris" "$@"; fi
+exec mpv --no-config --load-scripts=no --include="$base/mpv.conf" \
+    --script="$base/esh" "$@"
