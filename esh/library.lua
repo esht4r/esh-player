@@ -1,5 +1,6 @@
 -- Local files only. One small JSON file stores both progress and recency.
 local mp, u = require 'mp', require 'mp.utils'
+local I = require 'i18n'
 local path = os.getenv('ESH_STATE') .. '/history.json'
 local home = (os.getenv('HOME') or ''):gsub('/+$','')
 local L = {history = {}, dir = home ~= '' and home or '/'}
@@ -25,7 +26,7 @@ function L.save()
         if out:close() and ok and os.rename(tmp, path) then return end
         os.remove(tmp)
     end
-    mp.msg.error('Не удалось записать историю', path)
+    mp.msg.error(I.get().history_error, path)
 end
 
 local current

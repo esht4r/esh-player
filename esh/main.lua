@@ -1,11 +1,18 @@
 local mp, u = require 'mp', require 'mp.utils'
 local D, L = require 'draw', require 'library'
+local I = require 'i18n'
+local T = I.get()
 local rect, text = D.rect, D.text
 local get, num, bool, cmd = mp.get_property, mp.get_property_number, mp.get_property_bool, mp.commandv
 local playing, visible, menu, rows, selected = false, false, nil, {}, 1
 local mx,my,drag,targets = -1,-1,nil,{}
 local notice, untilTime, lastMove = '',0,0
 local render
+local function update_language()
+    T = I.get()
+    mp.set_property('title', 'ESH Player — ${media-title:'..T.home..'}')
+end
+update_language()
 local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
 local function clock(t)
     t = math.floor(math.max(0,t or 0))
@@ -30,24 +37,25 @@ local function wake()
     render()
 end
 local function open(path)
-    if not u.file_info(path) then return hint('!  Файл недоступен') end
+    if not u.file_info(path) then return hint('!  '..T.missing) end
     menu=nil
     mp.set_property('autocreate-playlist','same')
     cmd('loadfile',path,'replace')
     mp.set_property_bool('pause',false)
 end
 
-local titles={actions='Меню',files='Файлы',history='История',queue='Очередь',audio='Звук',sub='Субтитры'}
 local function show(key,dir)
     if not key or (menu==key and not dir) then menu=nil; wake(); return end
     local items,sel = {},1
     if key=='actions' then
-        for _,id in ipairs({'files','history','queue','audio','sub'}) do
-            items[#items+1]={name=titles[id],submenu=id}
+        for _,id in ipairs({'files','history','queue','audio','sub','language'}) do
+            items[#items+1]={name=T[id],submenu=id}
         end
+    elseif key=='language' then
+        items,sel=I.options()
     elseif key=='files' then
         items=L.files(dir or L.dir)
-        if not items then return hint('!  Нет доступа к каталогу') end
+        if not items then return hint('!  '..T.denied) end
     elseif key=='history' then
         items=L.history
     elseif key=='queue' then
@@ -57,7 +65,7 @@ local function show(key,dir)
         end
     else
         local id = key=='audio' and 'aid' or 'sid'
-        if key=='sub' then items[1]={name='Выключены',id=id,value='no',active=get('sid')=='no'} end
+        if key=='sub' then items[1]={name=T.off,id=id,value='no',active=get('sid')=='no'} end
         for _,t in ipairs(mp.get_property_native('track-list',{})) do
             if t.type==key then
                 local label = (t.lang or 'und'):upper()..'  '..(t.title or t.codec or '')
@@ -72,6 +80,12 @@ end
 local function choose(i)
     local v=rows[i]
     if not v then return end
+    if v.language then
+        if not I.select(v.language) then return hint('!  '..T.save_error) end
+        untilTime=0
+        update_language()
+        return show(nil)
+    end
     if v.submenu then return show(v.submenu) end
     if v.dir then return show('files',v.dir) end
     if v.path then return open(v.path) end
@@ -90,7 +104,7 @@ local function button(x,y,w,label,fn,active)
     text(x+w/2,y,label,(active or hover) and D.ice or D.ink,18,5)
 end
 local function progress(v)
-    return v.done and 'просмотрено' or clock(v.pos)..' / '..clock(v.duration)
+    return v.done and T.watched or clock(v.pos)..' / '..clock(v.duration)
 end
 local function home(w,h)
     rect(0,0,w,h,D.bg)
@@ -102,18 +116,19 @@ local function home(w,h)
     local left=tall and x+190 or x
     if tall then D.logo(x,y+3) end
     text(left,y+19,'ESH Player',D.ink,31)
+    button(x+width-120,y+19,120,T.language..'  F2',function() show('language') end)
     local hot=hit(left,y+56,x+width-left,38,function() show('files') end)
     rect(left,y+56,x+width-left,38,hot and '414141' or D.sel)
     text(left+12,y+75,'>',D.ice,20)
-    text(left+36,y+75,'Открыть файл')
+    text(left+36,y+75,T.open)
     text(x+width-14,y+75,'O',D.ice,17,6)
-    if tall then text(left,y+119,'или перетащи видео в окно',D.dim,17) end
+    if tall then text(left,y+119,T.drop,D.dim,17) end
     y=y+(tall and 175 or 120)
     local hover=hit(x,y-16,width,32,function() show('history') end)
-    text(x,y,'Недавние',hover and D.ink or D.ice)
-    text(x+width,y,'Вся история  I',hover and D.ink or D.dim,16,6)
+    text(x,y,T.recent,hover and D.ink or D.ice)
+    text(x+width,y,T.all_history..'  I',hover and D.ink or D.dim,16,6)
     rect(x,y+17,width,1,D.line)
-    if #L.history==0 then text(x,y+40,'История пока пуста',D.dim,17) end
+    if #L.history==0 then text(x,y+40,T.no_history,D.dim,17) end
     for i=1,math.min(3,#L.history,math.floor((h-y-20)/36)) do
         local v=L.history[i]
         local yy=y+36*i
@@ -128,7 +143,7 @@ local function panel(w,h)
     local x=w-width
     rect(x,0,width,h,D.base)
     rect(x,0,1,h,D.line)
-    text(x+18,24,titles[menu],D.ice,21)
+    text(x+18,24,T[menu],D.ice,21)
     text(w-60,24,#rows==0 and '0' or selected..' / '..#rows,D.dim,16,6)
     button(w-48,24,36,'×',function() show(nil) end)
     local y=48
@@ -139,7 +154,7 @@ local function panel(w,h)
     rect(x+16,y-1,width-32,1,D.line)
     local count=math.max(1,math.floor((h-y-44)/34))
     local start=clamp(selected-math.floor(count/2),1,#rows-count+1)
-    if #rows==0 then text(x+18,y+28,'Список пуст',D.dim) end
+    if #rows==0 then text(x+18,y+28,T.empty,D.dim) end
     for i=start,math.min(#rows,start+count-1) do
         local v=rows[i]
         local over=hit(x+8,y,width-16,34,function() choose(i) end)
@@ -153,7 +168,7 @@ local function panel(w,h)
         y=y+34
     end
     rect(x+16,h-39,width-32,1,D.line)
-    text(x+18,h-20,'J/K выбор   Enter открыть   Esc назад'..(menu=='history' and '   Del убрать' or ''),D.dim,16,4,width-36)
+    text(x+18,h-20,T.keys..(menu=='history' and '   '..T.remove or ''),D.dim,16,4,width-36)
 end
 
 local function toggle() cmd('cycle','pause'); wake() end
@@ -184,8 +199,8 @@ local function controls(w,h)
     local y=h-24
     rect(0,0,w,36,D.base)
     text(14,18,get('filename',''),D.ink,18,4,w-138)
-    if w<850 then button(w-114,18,104,'Меню',function() show('actions') end)
-    else button(w-114,18,104,'Очередь  P',function() show('queue') end) end
+    if w<850 then button(w-114,18,104,T.actions,function() show('actions') end)
+    else button(w-114,18,104,T.queue..'  P',function() show('queue') end) end
     rect(0,h-62,w,62,D.base)
     if slider(14,h-52,w-28,dur>0 and pos/dur or 0,function(f)
         if dur>0 then cmd('seek',f*dur,'absolute+exact') end
@@ -210,21 +225,23 @@ local function controls(w,h)
         x=x-102
         slider(x+6,y,90,muted and 0 or vol/100,function(f) volume(math.floor(f*100+.5)) end)
     end
-    right(58,muted and 'Выкл' or math.floor(vol+.5)..'%',function() cmd('cycle','mute') end)
+    right(58,muted and T.muted or math.floor(vol+.5)..'%',function() cmd('cycle','mute') end)
     if w>=665 then
-        right(104,'Субтитры S',function() show('sub') end)
-        right(76,'Звук A',function() show('audio') end)
+        right(104,T.sub..' S',function() show('sub') end)
+        right(76,T.audio..' A',function() show('audio') end)
     end
     if w>=850 then
-        right(104,'История I',function() show('history') end)
-        right(92,'Файлы O',function() show('files') end)
+        right(104,T.history..' I',function() show('history') end)
+        right(92,T.files..' O',function() show('files') end)
     end
 end
+-- Render the overlay at the output resolution with scaled logical coordinates.
+local ui_scale=clamp(tonumber(os.getenv('ESH_UI_SCALE')) or 1, 0.75, 4)
 local scale=1
 local function paint()
     local w,h=mp.get_osd_size()
     if w<1 or h<1 then return end
-    scale=math.min(1,w/416,h/236)
+    scale=math.min(ui_scale,w/416,h/236)
     w,h=math.floor(w/scale),math.floor(h/scale)
     targets={}
     D.begin(w,h)
@@ -259,7 +276,7 @@ mp.register_event('file-loaded',function()
 end)
 mp.register_event('end-file',function(e)
     playing,menu,drag=false,nil,nil
-    if e.reason=='error' then hint('!  Ошибка воспроизведения') end
+    if e.reason=='error' then hint('!  '..T.playback) end
     render()
 end)
 
@@ -283,6 +300,7 @@ end
 for key,keys in pairs({files='o щ',history='i ш',queue='p з',audio='a ф',sub='s ы'}) do
     bind(keys,function() if playing or key=='files' or key=='history' then show(key) end end)
 end
+bind('F2',function() show('language') end)
 bind('j о DOWN WHEEL_DOWN',function() move(1) end,true)
 bind('k л UP WHEEL_UP',function() move(-1) end,true)
 bind('h р LEFT',function()
@@ -330,7 +348,7 @@ mp.add_forced_key_binding('MBTN_LEFT','esh-click',function(e)
         t.fn()
     elseif menu then
         local w=mp.get_osd_size()
-        if mx<w/scale-560 then show(nil) end
+        if mx<math.floor(w/scale)-560 then show(nil) end
     elseif playing then toggle() end
     wake()
 end,{complex=true})
